@@ -7,16 +7,20 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.IntentFilter
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.leyu.melora.playback.ACTION_MUSIC_SERVICE_COMMAND
 import com.leyu.melora.playback.BackupManager
 import com.leyu.melora.playback.BackupSchedule
 import com.leyu.melora.playback.BackupRestoreTransaction
+import com.leyu.melora.playback.CarMediaBroadcastReceiver
 import com.leyu.melora.playback.CrashLogger
 import com.leyu.melora.playback.DownloadCenter
 import com.leyu.melora.playback.MeloraSettings
@@ -50,7 +54,34 @@ class MeloraApplication : Application(), SingletonImageLoader.Factory {
         // 尽早安装崩溃捕获，连设置初始化阶段的异常也能留下现场。
         CrashLogger.init(this)
         StartupLogger.init(this)
+        registerCarMediaBroadcastReceiver()
         continueStartup()
+    }
+
+    /**
+     * 车机私有媒体广播兜底（方向盘切歌）：进程级运行时注册，App 存活期间前台/后台
+     * 都能收到。两类广播都来自车机系统/其他应用，必须 RECEIVER_EXPORTED；Manifest
+     * 静态注册在 targetSdk 26+ 收不到这些隐式广播（不在 Android 8+ 豁免清单），
+     * 运行时注册是唯一途径。广播只在车机发媒体指令时到达，手机上零开销。
+     * 恢复失败时也照常注册：PlaybackController 未连接时各播控方法自身即为空操作。
+     */
+    private fun registerCarMediaBroadcastReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(ACTION_MUSIC_SERVICE_COMMAND)
+            // 带动作后缀的变体：部分固件按整条 action 下发而不是用 extra。
+            addAction("$ACTION_MUSIC_SERVICE_COMMAND.next")
+            addAction("$ACTION_MUSIC_SERVICE_COMMAND.previous")
+            addAction("$ACTION_MUSIC_SERVICE_COMMAND.togglepause")
+            addAction("$ACTION_MUSIC_SERVICE_COMMAND.pause")
+            addAction("$ACTION_MUSIC_SERVICE_COMMAND.play")
+            addAction(Intent.ACTION_MEDIA_BUTTON)
+        }
+        ContextCompat.registerReceiver(
+            this,
+            CarMediaBroadcastReceiver(),
+            filter,
+            ContextCompat.RECEIVER_EXPORTED,
+        )
     }
 
     /** 恢复失败只开放恢复入口；不让界面或后台服务使用半回滚的数据。 */

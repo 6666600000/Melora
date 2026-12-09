@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.atomic.AtomicInteger
 import com.leyu.melora.MainActivity
 import com.leyu.melora.R
+import com.leyu.melora.playback.mediacenter.CarMediaCenterBridge
 import com.leyu.melora.playback.sdk.OnlineSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +94,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         audioOutputMonitor = AudioOutputMonitor(player, renderers.outputProbe)
         serviceScope.launch {
+            var carMediaTicks = 0
             while (isActive) {
                 delay(500)
                 audioOutputMonitor?.check()
@@ -100,6 +102,11 @@ class PlaybackService : MediaSessionService() {
                     (MeloraSettings.bluetoothLyrics.value && bluetoothOutput.value)
                 ) {
                     refreshNotificationMetadata(currentOnly = true)
+                }
+                // Flyme Auto 媒体中心心跳（1s）：纠偏进度锚点并补推迟到的歌词行；
+                // 未注册（非 ECARX 车机）时整段跳过，零开销。
+                if (++carMediaTicks % 2 == 0 && CarMediaCenterBridge.isReady()) {
+                    pushCarMediaCenterState()
                 }
             }
         }
@@ -157,6 +164,20 @@ class PlaybackService : MediaSessionService() {
                 }
                 if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_MEDIA_METADATA_CHANGED)) refreshCustomLayout()
                 if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) refreshNotificationMetadata()
+                if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_POSITION_DISCONTINUITY,
+                        Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    )
+                ) pushCarMediaCenterState()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Flyme Auto 媒体中心：真实开播才抢方控焦点，暂停后补焦
+                // （暂停后车机会停止派键）；非 ECARX 车机上桥接层整体休眠。
+                if (isPlaying) CarMediaCenterBridge.notifyPlayStarted()
+                else CarMediaCenterBridge.notifyPaused()
+                pushCarMediaCenterState()
             }
         })
         serviceScope.launch { UserLibrary.favoriteUids.collectLatest { refreshCustomLayout() } }
@@ -172,9 +193,44 @@ class PlaybackService : MediaSessionService() {
                     enabled && routed
                 }.distinctUntilChanged(),
                 MeloraSettings.showNotificationCover,
-            ) { _, _, _, _, _ -> Unit }.collect { refreshNotificationMetadata() }
+            ) { _, _, _, _, _ -> Unit }.collect {
+                refreshNotificationMetadata()
+                pushCarMediaCenterState()
+            }
         }
         refreshCustomLayout()
+        // Flyme Auto（ECARX）媒体中心：方向盘按键经其私有 EAS 媒体中心下发，
+        // 标准 MediaSession/KeyEvent 路径收不到。非 ECARX 设备上连接失败即休眠。
+        CarMediaCenterBridge.init(this)
+    }
+
+    // 整篇 LRC 只在歌词对象变化时重组（fromLines 含排序/解析，心跳路径不重复拼）。
+    private var carMediaLyricSource: PlayerLyric? = null
+    private var carMediaLyricLrc: String? = null
+
+    /** 把实际播放器状态上行给 Flyme Auto 媒体中心（HUD 卡片/歌词与方控焦点的数据源）。 */
+    private fun pushCarMediaCenterState() {
+        if (!CarMediaCenterBridge.isReady()) return
+        val player = mediaSession?.player ?: return
+        val item = player.currentMediaItem ?: return
+        val track = TrackRegistry.get(item.mediaId) ?: return
+        val lyric = PlaybackController.lyric.value?.takeIf { it.uid == item.mediaId }
+        if (lyric !== carMediaLyricSource) {
+            carMediaLyricSource = lyric
+            carMediaLyricLrc = lyric?.let { EmbeddedLyrics.fromLines(it.lines)?.plain }
+        }
+        CarMediaCenterBridge.updateNowPlaying(
+            title = track.title,
+            artist = track.artist,
+            album = track.album,
+            artwork = playableArtworkUri(track.artwork, MeloraSettings.showNotificationCover.value),
+            durationMs = player.duration.takeIf { it != C.TIME_UNSET } ?: 0L,
+            positionMs = player.currentPosition,
+            playing = player.isPlaying,
+            speed = player.playbackParameters.speed,
+            lyric = carMediaLyricLrc,
+            lyricLine = notificationLyricLine(true, item.mediaId, player.currentPosition, PlaybackController.lyric.value),
+        )
     }
 
     private fun refreshNotificationMetadata(currentOnly: Boolean = false) {

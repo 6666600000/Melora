@@ -1427,6 +1427,36 @@ object PlaybackController {
         }
     }
 
+    /**
+     * 方向盘/媒体键的定向播放（KEYCODE_MEDIA_PLAY）：已有播放意图时不重复触发，
+     * 不能借道 [toggle]——那会把正在播放误切成暂停。ENDED 的听书续播与 [toggle] 同义。
+     */
+    fun play() {
+        interruptRecovery()
+        val player = controller ?: return
+        if (player.playbackState == Player.STATE_ENDED) {
+            val chapter = player.currentMediaItem?.mediaId?.let(TrackRegistry::get)?.raw
+                ?.let(OnlineSong::from)?.takeIf { it.bookAlbumRef() != null }
+            val context = appContext
+            if (chapter != null && context != null) {
+                resumeBook(context, chapter)
+                return
+            }
+            player.seekToDefaultPosition()
+        }
+        if (player.playWhenReady) return
+        if (player.playerError != null) { errorRecovery.reset(); consecutiveErrors = 0 }
+        bookQueue?.retry()
+        player.prepareAndPlay()
+    }
+
+    /** 方向盘/媒体键的定向暂停（KEYCODE_MEDIA_PAUSE / MEDIA_STOP 的落点）：没有播放意图时为空操作。 */
+    fun pause() {
+        interruptRecovery()
+        val player = controller ?: return
+        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) player.pause()
+    }
+
     fun next() {
         interruptRecovery()
         controller?.takeIf { it.mediaItemCount > 0 }?.let { advanceToNext(it) }

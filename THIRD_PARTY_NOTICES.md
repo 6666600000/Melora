@@ -67,3 +67,12 @@ all copies or substantial portions of the Software.
 - **React**: Copyright (c) Meta Platforms, Inc. and affiliates. MIT License.
 - **TypeScript**: Copyright (c) Microsoft Corporation. Apache License 2.0.
 - **Vite**: Copyright (c) 2019-present, Yuxi (Evan) You and Vite contributors. MIT License.
+
+---
+
+## 5. Flyme Auto (ECARX) Media Center Protocol
+
+- **Upstream Project**: [jessehoo89/lx-music-flyme_auto](https://github.com/jessehoo89/lx-music-flyme_auto)
+- **License**: [Apache License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0)
+- **Notice**:
+  The ECARX EAS Framework / media center Binder protocol contract (interface descriptors, transaction codes and Parcel layouts) used by the `playback/mediacenter` package was transplanted from lx-music-flyme_auto, via the independently written implementation in shiyin-music (issue #15). The implementation in this repository is independently written against that protocol contract.
