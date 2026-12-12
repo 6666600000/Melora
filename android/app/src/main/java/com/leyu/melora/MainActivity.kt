@@ -43,6 +43,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.leyu.melora.playback.ApkUpdatePhase
 import com.leyu.melora.playback.ApkUpdater
 import com.leyu.melora.playback.BackupRestoreTransaction
+import com.leyu.melora.playback.CarMediaKeyDispatcher
 import com.leyu.melora.playback.DesktopLyricService
 import com.leyu.melora.playback.MeloraSettings
 import com.leyu.melora.playback.PlaybackController
@@ -165,6 +166,13 @@ class MainActivity : ComponentActivity() {
         val originalWindowCallback = window.callback
         window.callback = object : Window.Callback by originalWindowCallback {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                // 车机方向盘媒体键前台兜底：部分车机把方控 KeyEvent 直接派发给前台
+                // Activity，Media3 的 MediaSession 收不到；识别为媒体键首次按下时
+                // 直接消费并转给 PlaybackController，不再走原派发链避免二次处理。
+                // 后台/锁屏/蓝牙 AVRCP 仍由 PlaybackService 的 MediaSession 处理。
+                if (CarMediaKeyDispatcher.handleKeyEvent(event)) {
+                    return true
+                }
                 if (shouldResetRootBackOnKeyEvent(event.action, event.keyCode)) {
                     resetRootBackConfirmation()
                 }
