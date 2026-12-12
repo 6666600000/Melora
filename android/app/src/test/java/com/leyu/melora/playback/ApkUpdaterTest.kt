@@ -25,7 +25,7 @@ import org.junit.rules.TemporaryFolder
 
 class ApkUpdaterTest {
     @get:Rule val temporary = TemporaryFolder()
-    private val release = UpdateResult(true, "android-v0.1.7", "0.1.6", "notes", "https://example.test/update.apk", "https://example.test/releases")
+    private val release = UpdateResult(true, "onemusic-v0.1.7", "0.1.6", "notes", "https://example.test/update.apk", "https://example.test/releases")
 
     @Test fun cancelThenRetryRejectsLateProgressAndDeletesOldPartialFile() = runBlocking {
         val directory = temporary.newFolder()
@@ -301,7 +301,7 @@ class ApkUpdaterTest {
         val updater = updater(temporary.newFolder(), checkRelease = {
             attempts++
             if (attempts == 1) release.copy(hasUpdate = false, checkFailed = true, message = "HTTP 503")
-            else release.copy(hasUpdate = false, latestVersion = "android-v0.1.6")
+            else release.copy(hasUpdate = false, latestVersion = "onemusic-v0.1.6")
         })
         try {
             updater.checkForUpdates()
@@ -333,7 +333,7 @@ class ApkUpdaterTest {
             finishCheck.await()
             release
         })
-        val automatic = release.copy(latestVersion = "android-v0.1.8")
+        val automatic = release.copy(latestVersion = "onemusic-v0.1.8")
         try {
             updater.checkForUpdates()
             updater.await(ApkUpdatePhase.Checking)

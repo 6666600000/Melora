@@ -40,7 +40,7 @@ object CarMediaCenterBridge {
     const val SOURCE_ONLINE = 6
 
     /** 媒体中心卡片上显示的音源名（与应用 label 一致）。 */
-    const val APP_NAME = "Melora"
+    const val APP_NAME = "OneMusic"
 
     private var appCtx: Context? = null
 

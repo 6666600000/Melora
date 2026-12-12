@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 internal object StartupLogger {
     const val STARTUP_FILE = "startup_log.txt"
     const val CRASH_FILE = "crash_log.txt"
-    val DOWNLOAD_FOLDER = if (BuildConfig.DEBUG) "Download/Melora/Debug" else "Download/Melora"
+    val DOWNLOAD_FOLDER = if (BuildConfig.DEBUG) "Download/OneMusic/Debug" else "Download/OneMusic"
     private const val MAX_LOG_BYTES = 512 * 1024
     private const val TAG = "MeloraDiagnostics"
     private val scope = CoroutineScope(Dispatchers.IO)

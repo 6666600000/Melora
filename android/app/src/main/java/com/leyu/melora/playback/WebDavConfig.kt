@@ -58,7 +58,7 @@ internal data class WebDavConfig(
     override fun toString(): String = "WebDavConfig"
 
     companion object {
-        const val DEFAULT_FOLDER = "Melora"
+        const val DEFAULT_FOLDER = "OneMusic"
     }
 }
 

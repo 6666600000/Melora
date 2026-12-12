@@ -20,23 +20,23 @@ android {
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = "com.leyu.melora"
+        applicationId = "com.onemusic.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.3.0"
+        versionCode = 1
+        versionName = "1.0.0"
         testInstrumentationRunner = "com.leyu.melora.IsolatedTestRunner"
     }
 
     // 仅显式提供正式密钥时签名，绝不退回 debug key。CI 发布前校验四项环境变量。
-    val releaseKeystore = providers.environmentVariable("MELORA_KEYSTORE_PATH").orNull
+    val releaseKeystore = providers.environmentVariable("ONEMUSIC_KEYSTORE_PATH").orNull
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = providers.environmentVariable("MELORA_KEYSTORE_PASSWORD").get()
-                keyAlias = providers.environmentVariable("MELORA_KEY_ALIAS").get()
-                keyPassword = providers.environmentVariable("MELORA_KEY_PASSWORD").get()
+                storePassword = providers.environmentVariable("ONEMUSIC_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("ONEMUSIC_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("ONEMUSIC_KEY_PASSWORD").get()
             }
         }
     }

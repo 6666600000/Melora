@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Melora</string>
+    <string name="app_name">OneMusic</string>
     <string name="bottom_sheet_drag_handle">底部面板拖动手柄</string>
     <string name="previous_track">上一首</string>
     <string name="next_track">下一首</string>

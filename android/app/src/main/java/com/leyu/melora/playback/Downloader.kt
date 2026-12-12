@@ -702,7 +702,7 @@ object Downloader {
             return context.contentResolver.query(collection,
                 arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.SIZE, MediaStore.Audio.Media.DATE_MODIFIED),
                 "${MediaStore.Audio.Media.RELATIVE_PATH}=? AND ${MediaStore.Audio.Media.IS_PENDING}=0",
-                arrayOf("${Environment.DIRECTORY_MUSIC}/Melora/"), null)?.use { cursor ->
+                arrayOf("${Environment.DIRECTORY_MUSIC}/OneMusic/"), null)?.use { cursor ->
                 buildList {
                     while (cursor.moveToNext()) {
                         val name = cursor.getString(1).orEmpty()
@@ -711,7 +711,7 @@ object Downloader {
                 }
             }.orEmpty()
         }
-        val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Melora")
+        val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "OneMusic")
         return directory.listFiles()?.filter { it.isFile && matches(it.name) }
             ?.map { Target(it.name, Uri.fromFile(it), it.length(), it.lastModified()) }.orEmpty()
     }
@@ -847,7 +847,7 @@ object Downloader {
                         collection,
                         arrayOf(MediaStore.Audio.Media._ID),
                         "${MediaStore.Audio.Media.DISPLAY_NAME}=? AND ${MediaStore.Audio.Media.RELATIVE_PATH}=? AND ${MediaStore.Audio.Media.IS_PENDING}=0",
-                        arrayOf(displayName, "${Environment.DIRECTORY_MUSIC}/Melora/"),
+                        arrayOf(displayName, "${Environment.DIRECTORY_MUSIC}/OneMusic/"),
                         null,
                     )?.use { cursor ->
                         var found: Uri? = null
@@ -859,7 +859,7 @@ object Downloader {
                     }
                 }
                 else -> {
-                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Melora")
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "OneMusic")
                     File(dir, displayName).takeIf(::isNonEmptyRegularFile)?.let(Uri::fromFile)
                 }
             }
@@ -881,7 +881,7 @@ object Downloader {
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Audio.Media.MIME_TYPE, audioContentTypeFromFileName(displayName))
-            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Melora")
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/OneMusic")
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
@@ -920,7 +920,7 @@ object Downloader {
     }
 
     private fun saveToPublicDir(displayName: String, input: InputStream): Uri {
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Melora")
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "OneMusic")
         check(dir.isDirectory || dir.mkdirs()) { "无法创建下载目录" }
         val target = File(dir, displayName)
         check(!target.exists()) { "目标名称已被占用，原文件未修改，请重试" }

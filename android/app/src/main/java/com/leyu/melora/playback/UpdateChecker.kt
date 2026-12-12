@@ -36,7 +36,7 @@ internal data class AndroidRelease(
 )
 
 object UpdateChecker {
-    private const val GITHUB_REPO = "Raving4934/Melora"
+    private const val GITHUB_REPO = "6666600000/Melora"
     private const val GITHUB_API_ORIGIN = "https://api.github.com"
     private const val RELEASES_PATH = "/repos/$GITHUB_REPO/releases"
     private const val RELEASE_PAGE_SIZE = 100
@@ -48,7 +48,7 @@ object UpdateChecker {
     private val automaticCheckLock = Mutex()
     // 每页读取 100 条；若 NAS Release 超过一页，依赖 GitHub Link rel=next 继续查找，后续仍可改用 tags endpoint。
     private const val RELEASES_PAGE_URL = "https://github.com/$GITHUB_REPO/releases"
-    private val androidTagPattern = Regex("^android-v(\\d+(?:\\.\\d+)*)$")
+    private val androidTagPattern = Regex("^onemusic-v(\\d+(?:\\.\\d+)*)$")
     private val repositoryReleasePathPattern = Regex("^/repositories/\\d+/releases$")
     private val nextLinkPattern = Regex("<([^>]+)>\\s*;\\s*rel=\"([^\"]+)\"")
 
@@ -99,7 +99,7 @@ object UpdateChecker {
 
                     val request = Request.Builder()
                         .url(releasePageUrl(page))
-                        .header("User-Agent", "Melora-App/$currentVersion")
+                        .header("User-Agent", "OneMusic-App/$currentVersion")
                         .header("Accept", "application/vnd.github+json")
                         .build()
                     val call = client.newCall(request)
@@ -200,7 +200,7 @@ object UpdateChecker {
     }
 
     /**
-     * 只选择稳定的 Android 发布：标签必须是 android-v<数字版本>，并且至少有一个 APK 资产。
+     * 只选择稳定的 Android 发布：标签必须是 onemusic-v<数字版本>，并且至少有一个 APK 资产。
      * FPK 或没有直接下载地址的资产不会被当作可更新版本。
      */
     internal fun selectAndroidRelease(releases: JSONArray): AndroidRelease? {

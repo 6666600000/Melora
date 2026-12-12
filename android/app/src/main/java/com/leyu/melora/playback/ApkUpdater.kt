@@ -311,7 +311,7 @@ private val apkHttpClient by lazy {
 
 internal suspend fun downloadUpdateApk(url: String, target: File, onProgress: (Long, Long?) -> Unit) {
     val coroutine = currentCoroutineContext()
-    val request = Request.Builder().url(url).header("User-Agent", "Melora-App/${BuildConfig.VERSION_NAME}").build()
+    val request = Request.Builder().url(url).header("User-Agent", "OneMusic-App/${BuildConfig.VERSION_NAME}").build()
     apkHttpClient.newCall(request).readResponse { response ->
         var complete = false
         try {
@@ -398,7 +398,7 @@ internal fun updateInstallIntent(context: Context, apk: File): Intent {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.apk-updates", apk)
     return Intent(Intent.ACTION_VIEW).setDataAndType(uri, APK_MIME_TYPE)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        .apply { clipData = ClipData.newRawUri("Melora APK", uri) }
+        .apply { clipData = ClipData.newRawUri("OneMusic APK", uri) }
 }
 
 private fun File.inUpdateDirectory(directory: File): Boolean =

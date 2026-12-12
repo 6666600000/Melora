@@ -477,10 +477,10 @@ object LocalMediaStore {
 
     private fun downloadedFolder(uri: String, displayName: String): String {
         val parsed = runCatching { java.net.URI(uri) }.getOrNull()
-        if (parsed?.authority == "media") return "Melora"
+        if (parsed?.authority == "media") return "OneMusic"
         val path = parsed?.path.orEmpty()
         return path.substringBeforeLast('/', "").substringAfterLast('/').substringAfter(':')
-            .ifBlank { displayName.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { "Melora" } }
+            .ifBlank { displayName.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { "OneMusic" } }
     }
 
     private suspend fun <T> retryIndexWrite(write: (retry: Boolean) -> T): T = try {
