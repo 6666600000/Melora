@@ -141,7 +141,7 @@ class MusicClientBinder {
             reply.writeInt(0)
         } else {
             reply.writeInt(1)
-            uri.writeToParcel(reply, 1)
+            uri.writeToParcel(reply, Parcelable.PARCELABLE_WRITE_RETURN_VALUE)
         }
     }
 
@@ -150,7 +150,7 @@ class MusicClientBinder {
             reply.writeInt(0)
         } else {
             reply.writeInt(1)
-            pi.writeToParcel(reply, 1)
+            pi.writeToParcel(reply, Parcelable.PARCELABLE_WRITE_RETURN_VALUE)
         }
     }
 
