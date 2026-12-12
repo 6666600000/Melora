@@ -40,7 +40,7 @@ class WebDavClientTest {
         assertEquals(config.scopeKey, config.copy(password = "another password").scopeKey)
         assertFalse(config.scopeKey == config.copy(folder = "Other").scopeKey)
         assertFalse(config.toString().contains("secret"))
-        assertEquals("Melora", config.copy(folder = " ").validated().folder)
+        assertEquals("OneMusic", config.copy(folder = " ").validated().folder)
         listOf("../elsewhere", "nested/dir", "..", "nested\\dir").forEach { name ->
             assertThrows(IllegalArgumentException::class.java) { config.copy(folder = name).validated() }
         }
@@ -238,11 +238,11 @@ class WebDavClientTest {
             client.writeFile(first, "old")
             client.writeFile(latest, "new")
             client.writeFile("records.json", "{}")
-            dav.additionalResponses = davResource("https://foreign.example.test/dav/Melora/$unrelated") +
-                davResource("/dav/Melora-other/$unrelated") +
-                davResource("/dav/Melora/nested/$unrelated") +
-                davResource("/dav/Melora/$unrelated", collection = true) +
-                davResource("/dav/Melora/$unrelated", status = 404)
+            dav.additionalResponses = davResource("https://foreign.example.test/dav/OneMusic/$unrelated") +
+                davResource("/dav/OneMusic-other/$unrelated") +
+                davResource("/dav/OneMusic/nested/$unrelated") +
+                davResource("/dav/OneMusic/$unrelated", collection = true) +
+                davResource("/dav/OneMusic/$unrelated", status = 404)
             val archiveId = BackupFileId(1680049900003, "abcd0123", UUID.randomUUID())
             WebDavBackup.upload(dav.config, BackupSnapshot(archiveId, backupArchive()))
             val entries = WebDavBackup.list(dav.config)
@@ -444,12 +444,12 @@ class WebDavClientTest {
             val method = exchange.requestMethod
             val path = exchange.requestURI.path
             methods += method
-            if (!path.startsWith("/dav/Melora/") ||
+            if (!path.startsWith("/dav/OneMusic/") ||
                 exchange.requestHeaders.getFirst("Authorization") != Credentials.basic("test", "pass")) {
                 exchange.reply(401)
                 return
             }
-            val name = path.removePrefix("/dav/Melora/")
+            val name = path.removePrefix("/dav/OneMusic/")
             val parent = name.substringBeforeLast('/', "").let { if (it.isEmpty()) it else "$it/" }
             when (method) {
                 "PROPFIND" -> {
@@ -460,7 +460,7 @@ class WebDavClientTest {
                     val children = if (exchange.requestHeaders.getFirst("Depth") == "1") {
                         files.keys.filter { it.startsWith(name) && '/' !in it.removePrefix(name) }
                             .filterNot { hideProbeFiles && it.startsWith("melora-test-") }
-                            .joinToString("") { davResource("/dav/Melora/$it") } + additionalResponses
+                            .joinToString("") { davResource("/dav/OneMusic/$it") } + additionalResponses
                     } else ""
                     exchange.reply(
                         207,
@@ -473,7 +473,7 @@ class WebDavClientTest {
                 }
                 "GET" -> {
                     if (redirectReads) {
-                        exchange.responseHeaders.add("Location", "/dav/Melora/other")
+                        exchange.responseHeaders.add("Location", "/dav/OneMusic/other")
                         exchange.reply(307)
                         return
                     }
