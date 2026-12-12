@@ -1,0 +1,103 @@
+name: OneMusic Release
+
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/onemusic-release.yml'
+  workflow_dispatch:
+
+
+permissions:
+  contents: write
+
+
+concurrency:
+  group: onemusic-release
+  cancel-in-progress: false
+
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ONEMUSIC_KEYSTORE_PASSWORD: ${{ secrets.ONEMUSIC_KEYSTORE_PASSWORD }}
+      ONEMUSIC_KEY_ALIAS: ${{ secrets.ONEMUSIC_KEY_ALIAS }}
+      ONEMUSIC_KEY_PASSWORD: ${{ secrets.ONEMUSIC_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: 计算版本号
+        id: version
+        run: |
+          version="1.0.${{ github.run_number }}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=onemusic-v${version}" >> "$GITHUB_OUTPUT"
+          sed -i -E "s/versionCode = [0-9]+/versionCode = ${{ github.run_number }}/" android/app/build.gradle.kts
+          sed -i -E "s/versionName = \"[^\"]+\"/versionName = \"${version}\"/" android/app/build.gradle.kts
+          grep -E "versionCode|versionName" android/app/build.gradle.kts
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/gradle.properties
+            android/gradle/*.toml
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/**/build.gradle*
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          cmdline-tools-version: '17093898'
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: 安装 Android SDK 与 NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-37.2' 'ndk;30.0.16248370' 'cmake;4.1.2'
+      - name: 解码签名 keystore
+        env:
+          ONEMUSIC_KEYSTORE_BASE64: ${{ secrets.ONEMUSIC_KEYSTORE_BASE64 }}
+        run: |
+          key_path="$RUNNER_TEMP/onemusic-release.keystore"
+          printf '%s' "$ONEMUSIC_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+          test -s "$key_path"
+          chmod 600 "$key_path"
+          echo "ONEMUSIC_KEYSTORE_PATH=${key_path}" >> "$GITHUB_ENV"
+      - name: 单元测试与 Release lint
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon --build-cache --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx4G -XX:MaxMetaspaceSize=1G" \
+            :app:testDebugUnitTest :app:lintRelease
+      - name: 构建签名 Release APK
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon --build-cache --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx4G -XX:MaxMetaspaceSize=1G" \
+            :app:assembleRelease
+      - name: 整理 APK 与更新日志
+        id: apk
+        run: |
+          apk=$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' ! -name '*-unsigned.apk' | head -1)
+          test -n "$apk"
+          out="OneMusic-v${{ steps.version.outputs.version }}-arm64-v8a.apk"
+          cp "$apk" "$out"
+          echo "path=${out}" >> "$GITHUB_OUTPUT"
+          awk '/^## OneMusic/{flag=1} /^## /{if(flag && !/^## OneMusic/) exit} flag' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            git log -1 --pretty=%B > release-notes.md
+          fi
+          cat release-notes.md
+      - name: 发布 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "${{ steps.apk.outputs.path }}" \
+            --title "OneMusic ${{ steps.version.outputs.version }}" \
+            --notes-file release-notes.md
+
