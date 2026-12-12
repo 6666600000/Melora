@@ -426,6 +426,7 @@ internal fun DownloadSettingsSubPage(onBack: () -> Unit) {
 @Composable
 internal fun PlaybackSettingsSubPage(onBack: () -> Unit) {
     val autoPlayOnStart by MeloraSettings.autoPlayOnStart.collectAsStateWithLifecycle()
+    val startupRandomSource by MeloraSettings.startupRandomSource.collectAsStateWithLifecycle()
     val rememberProgress by MeloraSettings.rememberProgress.collectAsStateWithLifecycle()
     val autoClearPlayed by MeloraSettings.autoClearPlayed.collectAsStateWithLifecycle()
     val pauseOnOtherAudio by MeloraSettings.pauseOnOtherAudio.collectAsStateWithLifecycle()
@@ -447,6 +448,7 @@ internal fun PlaybackSettingsSubPage(onBack: () -> Unit) {
     if (sourcePage != null) {
         StartupPlaySourceSelector(
             page = sourcePage,
+            randomPool = startupRandomSource,
             onPageChange = { startupSourcePage = it },
             onBack = { startupSourcePage = null },
             onDone = { startupSourcePage = null },
@@ -463,7 +465,15 @@ internal fun PlaybackSettingsSubPage(onBack: () -> Unit) {
                 SwitchItem("启动后自动播放", "打开应用时自动开始播放", autoPlayOnStart) { MeloraSettings.updateAutoPlay(it) }
                 SettingsDivider(Modifier.padding(horizontal = 14.dp))
 
-                StartupPlaySourceSettingRow(enabled = autoPlayOnStart) {
+                SwitchItem(
+                    "随机启动来源",
+                    "每次启动在勾选的来源中随机选一个",
+                    startupRandomSource,
+                    enabled = autoPlayOnStart,
+                ) { MeloraSettings.updateStartupRandomSource(it) }
+                SettingsDivider(Modifier.padding(horizontal = 14.dp))
+
+                StartupPlaySourceSettingRow(enabled = autoPlayOnStart, randomPool = startupRandomSource) {
                     startupSourcePage = StartupSourcePage.Root
                 }
                 SettingsDivider(Modifier.padding(horizontal = 14.dp))

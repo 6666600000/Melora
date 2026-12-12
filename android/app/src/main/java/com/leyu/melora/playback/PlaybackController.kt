@@ -242,14 +242,42 @@ object PlaybackController {
     }
 
     private fun restoreInitialQueue(player: Player, context: Context) {
-        val source = MeloraSettings.startupPlaySource.value
         // 指定来源只在冷启动（服务无媒体项）且开启自动播放时接管；
         // 服务存活重连、开关关闭或来源为上次播放时，完全走原有恢复逻辑。
-        if (MeloraSettings.autoPlayOnStart.value && source.isConfigured && player.mediaItemCount == 0) {
-            playStartupSource(player, context, source)
-            return
+        if (MeloraSettings.autoPlayOnStart.value && player.mediaItemCount == 0) {
+            val decision = resolveStartupSource(
+                randomEnabled = MeloraSettings.startupRandomSource.value,
+                fixedSource = MeloraSettings.startupPlaySource.value,
+                pool = MeloraSettings.startupRandomPool.value,
+                lastPicked = MeloraSettings.startupRandomLastPicked.value
+                    .takeIf { it.isNotBlank() }
+                    ?.let(StartupPlaySource::restore),
+                isValid = ::startupSourceUsable,
+            )
+            // 抽取当下就记录，下次启动避开它；加载失败回退也不影响避重。
+            if (decision.fromRandomPool) {
+                MeloraSettings.updateStartupRandomLastPicked(decision.source)
+            }
+            if (decision.source.isConfigured) {
+                playStartupSource(player, context, decision.source)
+                return
+            }
         }
         restoreLastQueue(player, context)
+    }
+
+    /**
+     * 随机池条目当前是否可用：歌单被删/取消收藏视为失效并跳过；
+     * 本地来源为空（我的喜欢/自创歌单没歌）同样跳过，避免抽中后只能回退。
+     * 在线来源（每日/猜你喜欢/收藏歌单/排行榜）不在此预判，加载失败走原有回退。
+     */
+    private fun startupSourceUsable(source: StartupPlaySource): Boolean = when (source.kind) {
+        StartupPlaySource.Kind.Favorites -> UserLibrary.favorites.value.isNotEmpty()
+        StartupPlaySource.Kind.UserPlaylist ->
+            UserLibrary.playlists.value.any { it.id == source.id && it.songs.isNotEmpty() }
+        StartupPlaySource.Kind.FavoritePlaylist ->
+            UserLibrary.favoritePlaylists.value.any { it.source == source.source && it.id == source.id }
+        else -> true
     }
 
     private fun restoreLastQueue(player: Player, context: Context) {

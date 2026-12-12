@@ -74,6 +74,12 @@ object MeloraSettings {
     val autoPlayOnStart = MutableStateFlow(false)
     // 启动自动播放的来源；默认上次播放，指定歌单/榜单时冷启动从第一首播。
     internal val startupPlaySource = MutableStateFlow(StartupPlaySource())
+    // 随机启动来源：开启时每次冷启动从勾选池随机抽一个（不与上次抽到的重复），
+    // 固定来源设置保留，关掉随机后恢复使用。
+    val startupRandomSource = MutableStateFlow(false)
+    internal val startupRandomPool = MutableStateFlow<List<StartupPlaySource>>(emptyList())
+    // 上次随机抽到的来源（storageValue，空串表示从未抽过），用于抽取时避开重复。
+    internal val startupRandomLastPicked = MutableStateFlow("")
     // 仅控制新启动的默认页；关闭不影响页面重建或当前导航。
     val restoreLastPage = MutableStateFlow(true)
     internal val startupPage = MutableStateFlow(StartupPage.LocalSongs)
@@ -170,6 +176,9 @@ object MeloraSettings {
 
         autoPlayOnStart.value = boolean(KEY_AUTO_PLAY, false)
         startupPlaySource.value = StartupPlaySource.restore(string(KEY_STARTUP_PLAY_SOURCE, null))
+        startupRandomSource.value = boolean(KEY_STARTUP_RANDOM_SOURCE, false)
+        startupRandomPool.value = StartupSourcePool.restore(string(KEY_STARTUP_RANDOM_POOL, null))
+        startupRandomLastPicked.value = string(KEY_STARTUP_RANDOM_LAST_PICKED, "") ?: ""
         autoCheckAppUpdates.value = boolean(KEY_AUTO_CHECK_APP_UPDATES, false)
         restoreLastPage.value = boolean(KEY_RESTORE_LAST_PAGE, true)
         startupPage.value = StartupPage.fromTab(int(KEY_STARTUP_TAB, StartupPage.LocalSongs.tab))
@@ -258,6 +267,28 @@ object MeloraSettings {
     internal fun updateStartupPlaySource(value: StartupPlaySource) = update {
         startupPlaySource.value = value
         persist { putString(KEY_STARTUP_PLAY_SOURCE, value.storageValue) }
+    }
+    fun updateStartupRandomSource(value: Boolean) = update {
+        startupRandomSource.value = value
+        // 首次开启且池子为空时，用当前固定来源垫底，保证池子至少有 1 个可抽。
+        if (value && startupRandomPool.value.isEmpty()) {
+            startupRandomPool.value = listOf(startupPlaySource.value)
+            persist { putString(KEY_STARTUP_RANDOM_POOL, StartupSourcePool.encode(startupRandomPool.value)) }
+        }
+        persist { putBoolean(KEY_STARTUP_RANDOM_SOURCE, value) }
+    }
+    /** 勾选/取消勾选随机池条目；取消最后一个会被拒绝并返回 false。 */
+    internal fun toggleStartupRandomPool(source: StartupPlaySource): Boolean {
+        val next = toggleStartupPoolSource(startupRandomPool.value, source) ?: return false
+        update {
+            startupRandomPool.value = next
+            persist { putString(KEY_STARTUP_RANDOM_POOL, StartupSourcePool.encode(next)) }
+        }
+        return true
+    }
+    internal fun updateStartupRandomLastPicked(source: StartupPlaySource) = update {
+        startupRandomLastPicked.value = source.storageValue
+        persist { putString(KEY_STARTUP_RANDOM_LAST_PICKED, source.storageValue) }
     }
     fun updateRestoreLastPage(value: Boolean) = update { restoreLastPage.value = value; persist { putBoolean(KEY_RESTORE_LAST_PAGE, value) } }
     internal fun updateStartupPage(value: StartupPage) = update {
@@ -429,6 +460,9 @@ object MeloraSettings {
     const val DEFAULT_DOWNLOAD_PATH = "/storage/emulated/0/Music/Melora"
     internal const val KEY_AUTO_PLAY = "basic.autoPlayOnStart"
     internal const val KEY_STARTUP_PLAY_SOURCE = "basic.startupPlaySource"
+    internal const val KEY_STARTUP_RANDOM_SOURCE = "basic.startupRandomSource"
+    internal const val KEY_STARTUP_RANDOM_POOL = "basic.startupRandomPool"
+    internal const val KEY_STARTUP_RANDOM_LAST_PICKED = "basic.startupRandomLastPicked"
     internal const val KEY_AUTO_CHECK_APP_UPDATES = "update.autoCheckAppUpdates"
     internal const val KEY_RESTORE_LAST_PAGE = "basic.restoreLastPage"
     internal const val KEY_STARTUP_TAB = "basic.startupTab"
