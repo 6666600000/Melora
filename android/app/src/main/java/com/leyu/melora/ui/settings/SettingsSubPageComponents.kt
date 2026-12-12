@@ -48,6 +48,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.leyu.melora.ui.common.enumNameSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -437,6 +439,20 @@ internal fun PlaybackSettingsSubPage(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var audioCacheBytes by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) { audioCacheBytes = CacheManager.audioCacheBytes(context) }
+    var startupSourcePage by rememberSaveable(
+        stateSaver = enumNameSaver<StartupSourcePage?>(StartupSourcePage.entries),
+    ) { mutableStateOf<StartupSourcePage?>(null) }
+
+    val sourcePage = startupSourcePage
+    if (sourcePage != null) {
+        StartupPlaySourceSelector(
+            page = sourcePage,
+            onPageChange = { startupSourcePage = it },
+            onBack = { startupSourcePage = null },
+            onDone = { startupSourcePage = null },
+        )
+        return
+    }
 
     SettingsSubPageScaffold(title = "播放设置", onBack = onBack) {
         item {
@@ -444,7 +460,12 @@ internal fun PlaybackSettingsSubPage(onBack: () -> Unit) {
         }
         item {
             SettingsCard(contentPadding = PaddingValues(vertical = 4.dp)) {
-                SwitchItem("启动后自动播放", "打开应用时自动恢复上次播放", autoPlayOnStart) { MeloraSettings.updateAutoPlay(it) }
+                SwitchItem("启动后自动播放", "打开应用时自动开始播放", autoPlayOnStart) { MeloraSettings.updateAutoPlay(it) }
+                SettingsDivider(Modifier.padding(horizontal = 14.dp))
+
+                StartupPlaySourceSettingRow(enabled = autoPlayOnStart) {
+                    startupSourcePage = StartupSourcePage.Root
+                }
                 SettingsDivider(Modifier.padding(horizontal = 14.dp))
 
                 SwitchItem("记住播放进度", "下次打开记忆有声书与长音乐位置", rememberProgress) { MeloraSettings.updateRememberProgress(it) }

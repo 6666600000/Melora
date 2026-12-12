@@ -30,6 +30,8 @@ internal object BackupSettings {
 
     private val fields = listOf(
         field("autoPlayOnStart", MeloraSettings.KEY_AUTO_PLAY, MeloraSettings.autoPlayOnStart, ::backupBoolean),
+        field("startupPlaySource", MeloraSettings.KEY_STARTUP_PLAY_SOURCE, MeloraSettings.startupPlaySource,
+            { StartupPlaySource.restore(backupString(it)) }, StartupPlaySource::storageValue),
         field("autoCheckAppUpdates", MeloraSettings.KEY_AUTO_CHECK_APP_UPDATES, MeloraSettings.autoCheckAppUpdates, ::backupBoolean),
         field("restoreLastPage", MeloraSettings.KEY_RESTORE_LAST_PAGE, MeloraSettings.restoreLastPage, ::backupBoolean),
         field("startupTab", MeloraSettings.KEY_STARTUP_TAB, MeloraSettings.startupPage, { value ->

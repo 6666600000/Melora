@@ -57,6 +57,9 @@ object OnlineCache {
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> peek(key: String): T? = synchronized(lock) { store[key]?.value as? T }
 
+    /** 缓存写入时间，供启动播放做跨天/过期判定；无缓存返回 null。 */
+    fun cachedAtMs(key: String): Long? = synchronized(lock) { store[key]?.time }
+
     internal fun cachedBookChapterPages(detailCacheKey: String): MutableMap<Int, KwBookApi.BookChapters> = synchronized(lock) {
         val prefix = bookCatalogPagePrefix(detailCacheKey)
         val now = System.currentTimeMillis()

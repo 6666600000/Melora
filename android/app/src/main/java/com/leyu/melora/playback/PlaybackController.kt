@@ -36,6 +36,8 @@ import com.leyu.melora.playback.sdk.KwBookApi
 import com.leyu.melora.playback.sdk.OnlinePlaylist
 import com.leyu.melora.playback.sdk.OnlineRepository
 import com.leyu.melora.playback.sdk.OnlineSong
+import com.leyu.melora.playback.sdk.Recommender
+import com.leyu.melora.playback.sdk.SongPage
 import com.leyu.melora.playback.local.LocalMediaStore
 import com.leyu.melora.playback.local.LocalTagFiller
 import com.leyu.melora.playback.local.LocalTagReader
@@ -107,6 +109,7 @@ object PlaybackController {
     internal var recoveryGeneration = 0L
         private set
     private var queueLoadJob: Job? = null
+    private var startupSourceJob: Job? = null
     private var bookQueue: BookPlaybackQueue? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlayerUiState())
@@ -239,6 +242,17 @@ object PlaybackController {
     }
 
     private fun restoreInitialQueue(player: Player, context: Context) {
+        val source = MeloraSettings.startupPlaySource.value
+        // 指定来源只在冷启动（服务无媒体项）且开启自动播放时接管；
+        // 服务存活重连、开关关闭或来源为上次播放时，完全走原有恢复逻辑。
+        if (MeloraSettings.autoPlayOnStart.value && source.isConfigured && player.mediaItemCount == 0) {
+            playStartupSource(player, context, source)
+            return
+        }
+        restoreLastQueue(player, context)
+    }
+
+    private fun restoreLastQueue(player: Player, context: Context) {
         val result = startupPlayback.restore(
             autoPlay = MeloraSettings.autoPlayOnStart.value,
             hasPendingPlayback = { playbackPreflight?.isActive == true || queueLoadJob?.isActive == true || pendingPlayback != null },
@@ -247,6 +261,124 @@ object PlaybackController {
         )
         if (result == QueueRestoreResult.Unavailable) {
             showMessage("上次播放队列无法读取，请重新选择歌曲")
+        }
+    }
+
+    /**
+     * 冷启动按指定来源从第一首自动播放。加载失败/为空/来源失效时回退上次播放；
+     * 加载期间用户点歌会经 [cancelPendingPlayback] 取消本任务，不抢播。
+     */
+    private fun playStartupSource(player: Player, context: Context, source: StartupPlaySource) {
+        val queueId = source.queueId ?: return restoreLastQueue(player, context)
+        _state.value = _state.value.copy(pendingQueueId = queueId)
+        startupSourceJob = scope.launch {
+            try {
+                val handled = startupPlayback.playConfiguredSource(
+                    autoPlay = MeloraSettings.autoPlayOnStart.value,
+                    hasPendingPlayback = {
+                        playbackPreflight?.isActive == true || queueLoadJob?.isActive == true || pendingPlayback != null
+                    },
+                    load = { loadStartupSourceSongs(context, source) },
+                    play = { songs ->
+                        playQueue(
+                            context, songs.map(UiTrack::fromOnline), 0, queueId,
+                            startupSourceContainer(source, songs),
+                        )
+                    },
+                    fallback = { restoreLastQueue(player, context) },
+                )
+                // 未处理只剩已有待播请求一种情况：恢复旧队列但保持暂停，不与用户意图抢播。
+                if (!handled) restoreQueue(player, autoPlay = false)
+            } finally {
+                if (startupSourceJob === coroutineContext[Job]) {
+                    startupSourceJob = null
+                    if (_state.value.pendingQueueId == queueId) {
+                        _state.value = _state.value.copy(pendingQueueId = null)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 指定来源的歌曲加载，设置里只存来源引用、启动时现查现播：
+     * - 我的喜欢/自创歌单读用户库当前值（本地数据本身最新）；
+     * - 每日推荐/猜你喜欢走 Recommender，缓存 key 按天隔离，不会读到昨天的；
+     * - 收藏歌单/排行榜只有同日且未过期（15 分钟 TTL）的缓存可直接用，
+     *   跨天或过期必须联网刷新，失败才用旧缓存兜底且不更新其时间戳。
+     * 歌单被删/取消收藏等失效情形返回空，由调用方回退上次播放。
+     */
+    private suspend fun loadStartupSourceSongs(context: Context, source: StartupPlaySource): List<OnlineSong> {
+        val songs = when (source.kind) {
+            StartupPlaySource.Kind.Last -> emptyList()
+            StartupPlaySource.Kind.Favorites -> UserLibrary.favorites.value
+            StartupPlaySource.Kind.Daily -> Recommender.daily(context)
+            StartupPlaySource.Kind.Guess -> Recommender.guess(context)
+            StartupPlaySource.Kind.UserPlaylist ->
+                UserLibrary.playlists.value.firstOrNull { it.id == source.id }?.songs.orEmpty()
+            StartupPlaySource.Kind.FavoritePlaylist -> {
+                val playlist = UserLibrary.favoritePlaylists.value
+                    .firstOrNull { it.source == source.source && it.id == source.id }
+                if (playlist == null) emptyList()
+                else loadStartupCatalog(OnlineRepository.playlistEntryPageKey(playlist)) {
+                    OnlineRepository.playlistEntryPage(context, playlist)
+                }
+            }
+            StartupPlaySource.Kind.Board -> loadStartupCatalog(
+                "boardSongsPage.${source.source}.${source.id}",
+            ) {
+                OnlineRepository.boardSongs(context, source.source, source.id, 1)
+            }
+        }
+        return songs.filterNot(OnlineSong::isBookChapter)
+    }
+
+    /**
+     * 榜单/收藏歌单目录的启动加载：同日未过期缓存直接用；
+     * 跨天/过期联网刷新并回写缓存（时间戳更新为本次）；
+     * 联网失败用旧缓存兜底但不回写，下次启动仍会重新拉取；无缓存返回空走回退。
+     */
+    private suspend fun loadStartupCatalog(
+        cacheKey: String,
+        fetch: suspend () -> SongPage,
+    ): List<OnlineSong> {
+        val cached = OnlineCache.peek<SongPage>(cacheKey)
+        if (cached != null && !cached.list.isEmpty() && isStartupCacheFresh(
+                OnlineCache.cachedAtMs(cacheKey),
+                System.currentTimeMillis(),
+                OnlineCache.CATALOG_TTL_MS,
+            )
+        ) {
+            return cached.list
+        }
+        return try {
+            val fresh = fetch()
+            if (fresh.list.isNotEmpty()) OnlineCache.put(cacheKey, fresh)
+            fresh.list
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            cached?.list.orEmpty()
+        }
+    }
+
+    /** 与各页面播放同一来源时登记的容器信息保持一致；我的喜欢/自创歌单原页面不登记容器。 */
+    private fun startupSourceContainer(
+        source: StartupPlaySource,
+        songs: List<OnlineSong>,
+    ): UserLibrary.PlayContainer? {
+        val queueId = source.queueId ?: return null
+        val cover = songs.firstOrNull()?.let { CoverLoader.cachedUrl(it) ?: it.img } ?: source.img
+        return when (source.kind) {
+            StartupPlaySource.Kind.Daily ->
+                UserLibrary.PlayContainer("daily", queueId, "每日推荐", cover, "kw", queueId)
+            StartupPlaySource.Kind.Guess ->
+                UserLibrary.PlayContainer("guess", queueId, "猜你喜欢", cover, "kw", queueId)
+            StartupPlaySource.Kind.FavoritePlaylist ->
+                UserLibrary.PlayContainer("playlist", source.id, source.name, cover, source.source, queueId)
+            StartupPlaySource.Kind.Board ->
+                UserLibrary.PlayContainer("board", source.id, source.name, cover, source.source, queueId)
+            else -> null
         }
     }
 
@@ -1646,6 +1778,8 @@ object PlaybackController {
         _state.value = _state.value.copy(pendingQueueId = null)
         queueLoadJob?.cancel()
         queueLoadJob = null
+        startupSourceJob?.cancel()
+        startupSourceJob = null
         pendingPlayback = null
     }
 

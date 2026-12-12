@@ -104,6 +104,82 @@ class PlaybackStartupTest {
         }, { fail("恢复回调期间的新用户操作应优先") })
     }
 
+    @Test fun configuredSourcePlaysFromTheFirstSong() = runBlocking {
+        val startup = PlaybackStartup().apply { beginConnection() }
+        var played: List<String>? = null
+        var fallbacks = 0
+        val handled = startup.playConfiguredSource(
+            autoPlay = true,
+            hasPendingPlayback = { false },
+            load = { listOf("first", "second") },
+            play = { played = it },
+            fallback = { fallbacks++ },
+        )
+        assertTrue(handled)
+        assertEquals(listOf("first", "second"), played)
+        assertEquals(0, fallbacks)
+    }
+
+    @Test fun configuredSourceFailureOrEmptyFallsBackToLastPlayback() = runBlocking {
+        for (load in listOf<suspend () -> List<String>>(
+            { emptyList() },
+            { throw IOException("offline") },
+        )) {
+            val startup = PlaybackStartup().apply { beginConnection() }
+            var fallbacks = 0
+            val handled = startup.playConfiguredSource(
+                autoPlay = true,
+                hasPendingPlayback = { false },
+                load = load,
+                play = { fail("空来源不能播放") },
+                fallback = { fallbacks++ },
+            )
+            assertTrue(handled)
+            assertEquals(1, fallbacks)
+        }
+    }
+
+    @Test fun disabledAutoPlayDoesNotLoadConfiguredSource() = runBlocking {
+        var loads = 0
+        val handled = PlaybackStartup().playConfiguredSource(
+            autoPlay = false,
+            hasPendingPlayback = { false },
+            load = { loads++; listOf("song") },
+            play = { fail("关闭自动播放后不能播指定来源") },
+            fallback = { fail("关闭自动播放后不能回退播放") },
+        )
+        assertFalse(handled)
+        assertEquals(0, loads)
+    }
+
+    @Test fun userCancellationDuringLoadPreventsPlayAndFallback() = runBlocking {
+        val startup = PlaybackStartup().apply { beginConnection() }
+        val handled = startup.playConfiguredSource(
+            autoPlay = true,
+            hasPendingPlayback = { false },
+            load = {
+                startup.cancelAutoPlay()
+                listOf("song")
+            },
+            play = { fail("用户已介入，自动来源不能抢播") },
+            fallback = { fail("用户已介入，回退也不能覆盖用户意图") },
+        )
+        assertTrue(handled)
+    }
+
+    @Test fun pendingUserPlaybackDoesNotLoadConfiguredSource() = runBlocking {
+        var loads = 0
+        val handled = PlaybackStartup().apply { beginConnection() }.playConfiguredSource(
+            autoPlay = true,
+            hasPendingPlayback = { true },
+            load = { loads++; listOf("song") },
+            play = { fail("已有待播请求时不能抢播") },
+            fallback = { fail("已有待播请求时不能回退抢播") },
+        )
+        assertFalse(handled)
+        assertEquals(0, loads)
+    }
+
     @Test fun aLaterExplicitConnectionCanHonorAutoPlayAgain() {
         val startup = PlaybackStartup().apply { beginConnection(); cancelAutoPlay(); beginConnection() }
         var recentRequests = 0

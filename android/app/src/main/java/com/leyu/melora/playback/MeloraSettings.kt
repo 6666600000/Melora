@@ -72,6 +72,8 @@ object MeloraSettings {
 
     // --- 基本设置 ---
     val autoPlayOnStart = MutableStateFlow(false)
+    // 启动自动播放的来源；默认上次播放，指定歌单/榜单时冷启动从第一首播。
+    val startupPlaySource = MutableStateFlow(StartupPlaySource())
     // 仅控制新启动的默认页；关闭不影响页面重建或当前导航。
     val restoreLastPage = MutableStateFlow(true)
     internal val startupPage = MutableStateFlow(StartupPage.LocalSongs)
@@ -167,6 +169,7 @@ object MeloraSettings {
         fun string(key: String, default: String? = null) = values[key] as? String ?: default
 
         autoPlayOnStart.value = boolean(KEY_AUTO_PLAY, false)
+        startupPlaySource.value = StartupPlaySource.restore(string(KEY_STARTUP_PLAY_SOURCE, null))
         autoCheckAppUpdates.value = boolean(KEY_AUTO_CHECK_APP_UPDATES, false)
         restoreLastPage.value = boolean(KEY_RESTORE_LAST_PAGE, true)
         startupPage.value = StartupPage.fromTab(int(KEY_STARTUP_TAB, StartupPage.LocalSongs.tab))
@@ -252,6 +255,10 @@ object MeloraSettings {
     }
 
     fun updateAutoPlay(value: Boolean) = update { autoPlayOnStart.value = value; persist { putBoolean(KEY_AUTO_PLAY, value) } }
+    fun updateStartupPlaySource(value: StartupPlaySource) = update {
+        startupPlaySource.value = value
+        persist { putString(KEY_STARTUP_PLAY_SOURCE, value.storageValue) }
+    }
     fun updateRestoreLastPage(value: Boolean) = update { restoreLastPage.value = value; persist { putBoolean(KEY_RESTORE_LAST_PAGE, value) } }
     internal fun updateStartupPage(value: StartupPage) = update {
         startupPage.value = value
@@ -421,6 +428,7 @@ object MeloraSettings {
 
     const val DEFAULT_DOWNLOAD_PATH = "/storage/emulated/0/Music/Melora"
     internal const val KEY_AUTO_PLAY = "basic.autoPlayOnStart"
+    internal const val KEY_STARTUP_PLAY_SOURCE = "basic.startupPlaySource"
     internal const val KEY_AUTO_CHECK_APP_UPDATES = "update.autoCheckAppUpdates"
     internal const val KEY_RESTORE_LAST_PAGE = "basic.restoreLastPage"
     internal const val KEY_STARTUP_TAB = "basic.startupTab"
