@@ -345,14 +345,10 @@ internal fun SettingsEntryItem(
 
 @Composable
 private fun SettingsRowIcon(icon: ImageVector, tint: Color, containerSize: Dp, iconSize: Dp, shape: Shape) {
-    val dark = MeloraAppearance.isDark
     val eInk = MeloraAppearance.isEInk
-    val background = if (dark || eInk) MeloraAppearance.softFill else tint.copy(alpha = 0.12f)
-    val foreground = when {
-        eInk -> SettingsTextMain
-        dark -> SettingsTextMain.copy(alpha = 0.85f)
-        else -> tint
-    }
+    // 深色与浅色用同一原色（不提亮），仅墨水屏保持黑白
+    val background = if (eInk) MeloraAppearance.softFill else tint.copy(alpha = 0.12f)
+    val foreground = if (eInk) SettingsTextMain else tint
     Box(
         modifier = Modifier.size(containerSize).background(background, shape),
         contentAlignment = Alignment.Center,

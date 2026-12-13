@@ -1746,9 +1746,9 @@ private fun SourceSheetAction(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val dark = MeloraAppearance.isDark
-    val resolvedIconBg = if (dark) DarkGlass.icon else iconBg
-    val resolvedIconTint = if (dark) MeloraAppearance.textMain.copy(alpha = 0.86f) else iconTint
+    // 深色与浅色用同一原色（不提亮）；墨水屏下调用方传入的即为黑白配色
+    val resolvedIconBg = iconBg
+    val resolvedIconTint = iconTint
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = CardBg,

@@ -828,11 +828,11 @@ internal fun SheetAction(
     val iconBackground = when {
         palette.isEInk -> if (destructive) palette.textMain else palette.softFill
         destructive -> palette.tintRed
-        else -> palette.iconWell(iconBg ?: tint.copy(alpha = 0.10f))
+        // 深色与浅色用同一原色（不提亮）
+        else -> iconBg ?: tint.copy(alpha = 0.10f)
     }
     val resolvedIconTint = when {
         palette.isEInk -> if (destructive) palette.card else palette.textMain
-        palette.isDark && !destructive -> palette.textMain.copy(alpha = 0.86f)
         else -> tint
     }
     val labelColor = if (destructive) MaterialTheme.colorScheme.error else palette.textMain

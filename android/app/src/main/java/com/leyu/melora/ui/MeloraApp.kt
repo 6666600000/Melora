@@ -829,15 +829,13 @@ private fun LeaderboardPlatformFilter(onOpenPlatformPicker: () -> Unit) {
 private fun DrawerItemEntry(item: MainTabItem, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val palette = currentMeloraSheetPalette()
     val dark = palette.isDark
+    // 深色与浅色用同一原色（不提亮），仅墨水屏保持黑白
     val iconBg = when {
         palette.isEInk -> if (selected) palette.segmentTrack else palette.softFill
-        dark && selected -> palette.brand.copy(alpha = 0.16f)
-        else -> palette.iconWell(item.color.copy(alpha = 0.12f))
+        else -> item.color.copy(alpha = 0.12f)
     }
     val iconTint = when {
         palette.isEInk -> palette.textMain
-        dark && selected -> palette.brand
-        dark -> palette.textSub
         else -> item.color
     }
     val labelColor = when {
